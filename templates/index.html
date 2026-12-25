@@ -1,0 +1,674 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>KeyGuard | Security Dashboard</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 25px;
+            background: #111827;
+            color: #f9fafb;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            color: #a78bfa;
+            margin-bottom: 5px;
+        }
+
+        .subtitle {
+            color: #9ca3af;
+        }
+
+        .refresh-btn {
+            background: #7c3aed;
+            color: white;
+            border: none;
+            padding: 11px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .refresh-btn:hover {
+            background: #6d28d9;
+        }
+
+        .section-title {
+            margin-top: 35px;
+            margin-bottom: 18px;
+            color: #c4b5fd;
+        }
+
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 18px;
+        }
+
+        .card {
+            background: #1f2937;
+            padding: 22px;
+            border-radius: 10px;
+            border: 1px solid #374151;
+        }
+
+        .card h3 {
+            color: #9ca3af;
+            font-size: 14px;
+            margin-top: 0;
+        }
+
+        .card p {
+            font-size: 28px;
+            font-weight: bold;
+            margin-bottom: 0;
+        }
+
+        .high {
+            color: #f87171;
+        }
+
+        .medium {
+            color: #fbbf24;
+        }
+
+        .low {
+            color: #4ade80;
+        }
+
+        .table-container {
+            background: #1f2937;
+            border-radius: 10px;
+            padding: 18px;
+            overflow-x: auto;
+            border: 1px solid #374151;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 750px;
+        }
+
+        th, td {
+            padding: 13px;
+            text-align: left;
+            border-bottom: 1px solid #374151;
+            font-size: 13px;
+        }
+
+        th {
+            color: #c4b5fd;
+            background: #273449;
+        }
+
+        td {
+            color: #e5e7eb;
+        }
+
+        tr:hover {
+            background: #273449;
+        }
+
+        .risk {
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            font-weight: bold;
+            display: inline-block;
+        }
+
+        .risk.high {
+            background: #7f1d1d;
+            color: #fecaca;
+        }
+
+        .risk.medium {
+            background: #78350f;
+            color: #fde68a;
+        }
+
+        .risk.low {
+            background: #14532d;
+            color: #bbf7d0;
+        }
+
+        .empty-message {
+            text-align: center;
+            color: #9ca3af;
+            padding: 20px;
+        }
+
+        .note {
+            color: #9ca3af;
+            font-size: 12px;
+            margin-top: 12px;
+        }
+
+        footer {
+            text-align: center;
+            color: #6b7280;
+            margin-top: 40px;
+            font-size: 12px;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 15px;
+            }
+
+            header {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <!-- HEADER -->
+    <header>
+        <div>
+            <h1>KeyGuard</h1>
+            <p class="subtitle">
+                Keylogger Detection & Security Monitoring Tool
+            </p>
+        </div>
+
+        <button class="refresh-btn" onclick="window.location.reload()">
+            ↻ Refresh Scan
+        </button>
+    </header>
+
+
+    <!-- PROCESS MONITORING SUMMARY -->
+    <h2 class="section-title">System Overview</h2>
+
+    <div class="summary">
+
+        <div class="card">
+            <h3>Total Running Processes</h3>
+            <p>{{ total_processes }}</p>
+        </div>
+
+        <div class="card">
+            <h3>High Risk Processes</h3>
+            <p class="high">{{ high_risk }}</p>
+        </div>
+
+        <div class="card">
+            <h3>Medium Risk Processes</h3>
+            <p class="medium">{{ medium_risk }}</p>
+        </div>
+
+        <div class="card">
+            <h3>Low Risk Processes</h3>
+            <p class="low">{{ low_risk }}</p>
+        </div>
+
+        <div class="card">
+            <h3>Startup Entries</h3>
+            <p>{{ startup_entries|length }}</p>
+        </div>
+
+    </div>
+
+
+    <!-- RUNNING PROCESSES -->
+    <h2 class="section-title">Running Process Monitoring</h2>
+
+    <div class="process-table-container">
+
+        <table>
+            <thead>
+                <tr>
+                    <th>PID</th>
+                    <th>Process Name</th>
+                    <th>Memory (MB)</th>
+                    <th>Risk Score</th>
+                    <th>Risk Level</th>
+                    <th>Detection Details</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for process in processes %}
+
+                <tr>
+                    <td>{{ process.pid }}</td>
+
+                    <td>{{ process.name }}</td>
+
+                    <td>{{ process.memory }}</td>
+
+                    <td>{{ process.risk_score }}</td>
+
+                    <td>
+                        <span class="risk {{ process.risk_level|lower }}">
+                            {{ process.risk_level }}
+                        </span>
+                    </td>
+
+                    <td>
+                        {% if process.reasons %}
+                            {{ process.reasons|join(', ') }}
+                        {% else %}
+                            No suspicious indicators detected
+                        {% endif %}
+                    </td>
+                </tr>
+
+                {% else %}
+
+                <tr>
+                    <td colspan="6" class="empty-message">
+                        No running processes found.
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+        </table>
+
+    </div>
+
+
+    <!-- STARTUP MONITORING -->
+    <h2 class="section-title">Windows Startup Monitoring</h2>
+
+    <div class="startup-table-container">
+
+        <table>
+            
+<thead>
+    <tr>
+        <th>Entry Name</th>
+        <th>Command / Path</th>
+        <th>Source</th>
+        <th>Risk Score</th>
+        <th>Risk Level</th>
+        <th>Detection Details</th>
+    </tr>
+</thead>
+
+<tbody>
+
+    {% for entry in startup_entries %}
+
+    <tr>
+        <td>{{ entry.name }}</td>
+
+        <td>{{ entry.command }}</td>
+
+        <td>{{ entry.source }}</td>
+
+        <td>{{ entry.risk_score }}</td>
+
+        <td>
+            <span class="risk {{ entry.risk_level|lower }}">
+                {{ entry.risk_level }}
+            </span>
+        </td>
+
+        <td>
+            {% if entry.reasons %}
+                {{ entry.reasons|join(', ') }}
+            {% else %}
+                No suspicious indicators detected
+            {% endif %}
+        </td>
+    </tr>
+
+    {% else %}
+
+    <tr>
+        <td colspan="6" class="empty-message">
+            No startup entries found.
+        </td>
+    </tr>
+
+    {% endfor %}
+
+</tbody>
+
+        </table>
+
+    </div>
+
+    <p class="note">
+        Note: Startup entries are displayed for security monitoring.
+        An unfamiliar entry does not automatically indicate malware.
+    </p>
+
+
+<!-- FILE INTEGRITY MONITORING -->
+
+<h2 class="section-title">File Integrity Monitoring</h2>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, message in messages %}
+            <div class="alert {{ category }}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<!-- File Summary -->
+
+<div class="summary">
+
+    <div class="card">
+        <h3>New Files</h3>
+        <p class="medium">{{ file_counts["New"] }}</p>
+    </div>
+
+    <div class="card">
+        <h3>Modified Files</h3>
+        <p class="high">{{ file_counts["Modified"] }}</p>
+    </div>
+
+    <div class="card">
+        <h3>Deleted Files</h3>
+        <p class="high">{{ file_counts["Deleted"] }}</p>
+    </div>
+
+    <div class="card">
+        <h3>Unchanged Files</h3>
+        <p class="low">{{ file_counts["Unchanged"] }}</p>
+    </div>
+
+</div>
+
+<!-- File Actions -->
+
+<div style="margin: 20px 0; display: flex; gap: 12px; flex-wrap: wrap;">
+
+    <form action="{{ url_for('baseline') }}" method="POST">
+        <button type="submit" class="refresh-btn">
+            Create Baseline
+        </button>
+    </form>
+
+    <form action="{{ url_for('scan') }}" method="POST">
+        <button type="submit" class="refresh-btn">
+            Scan Files
+        </button>
+    </form>
+
+</div>
+
+<!-- File Results Table -->
+
+<div class="table-container">
+
+    <table>
+
+        <thead>
+            <tr>
+                <th>File Name</th>
+                <th>Integrity Status</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+            {% for file in file_results %}
+
+            <tr>
+                <td>{{ file.file }}</td>
+
+                <td>
+                    <span class="risk
+                        {% if file.status == 'Modified' or file.status == 'Deleted' %}
+                            high
+                        {% elif file.status == 'New' %}
+                            medium
+                        {% else %}
+                            low
+                        {% endif %}
+                    ">
+                        {{ file.status }}
+                    </span>
+                </td>
+            </tr>
+
+            {% else %}
+
+            <tr>
+                <td colspan="2" class="empty-message">
+                    No file monitoring results available.
+                </td>
+            </tr>
+
+            {% endfor %}
+
+        </tbody>
+
+    </table>
+
+</div>
+
+<p class="note">
+    File integrity is checked using SHA-256 hashes.
+    Create a baseline before scanning for changes.
+</p>
+
+
+
+
+<!-- SECURITY EVENT LOG -->
+
+<h2 class="section-title">Security Event Log</h2>
+
+<!-- Search and Filter Controls -->
+
+<div class="event-controls">
+
+    <input
+        type="text"
+        id="eventSearch"
+        placeholder="Search events, names or descriptions..."
+    >
+
+    <select id="severityFilter">
+        <option value="all">All Severities</option>
+        <option value="high">High</option>
+        <option value="medium">Medium</option>
+        <option value="info">Info</option>
+    </select>
+
+    <button
+        type="button"
+        class="refresh-btn"
+        onclick="resetEventFilters()"
+    >
+        Reset Filters
+    </button>
+
+</div>
+
+<!-- Event Table -->
+
+<div class="event-table-container">
+
+    <table id="eventTable">
+
+        <thead>
+            <tr>
+                <th>Event ID</th>
+                <th>Timestamp</th>
+                <th>Event Type</th>
+                <th>Severity</th>
+                <th>Description</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+            {% for event in recent_events %}
+
+            <tr>
+
+                <td>{{ event.id }}</td>
+
+                <td>{{ event.timestamp }}</td>
+
+                <td>{{ event.event_type }}</td>
+
+                <td>
+                    <span class="risk {{ event.severity|lower }}">
+                        {{ event.severity }}
+                    </span>
+                </td>
+
+                <td>{{ event.description }}</td>
+
+            </tr>
+
+            {% else %}
+
+            <tr>
+                <td colspan="5" class="empty-message">
+                    No security events recorded yet.
+                </td>
+            </tr>
+
+            {% endfor %}
+
+        </tbody>
+
+    </table>
+
+    <p id="noResults" class="empty-message" style="display: none;">
+        No matching security events found.
+    </p>
+
+</div>
+
+<p class="note">
+    Search events by name, type or description.
+    Filter events by severity level.
+</p>
+
+
+    <!-- FOOTER -->
+    <footer>
+        KeyGuard Security Monitoring System | Educational Project
+    </footer>
+
+</div>
+
+
+<script>
+
+    const searchInput = document.getElementById("eventSearch");
+
+    const severityFilter = document.getElementById("severityFilter");
+
+    const eventTable = document.getElementById("eventTable");
+
+    const noResults = document.getElementById("noResults");
+
+
+    function filterEvents() {
+
+        const searchText = searchInput.value.toLowerCase().trim();
+
+        const selectedSeverity = severityFilter.value.toLowerCase();
+
+        const rows = eventTable.querySelectorAll("tbody tr");
+
+        let visibleCount = 0;
+
+        rows.forEach(row => {
+
+            const severityElement = row.querySelector(".risk");
+
+            // Ignore the empty-state row
+            if (!severityElement) {
+                return;
+            }
+
+            const rowText = row.textContent.toLowerCase();
+
+            const rowSeverity = severityElement.textContent
+                .trim()
+                .toLowerCase();
+
+            const matchesSearch = rowText.includes(searchText);
+
+            const matchesSeverity =
+                selectedSeverity === "all" ||
+                rowSeverity === selectedSeverity;
+
+            if (matchesSearch && matchesSeverity) {
+
+                row.style.display = "";
+
+                visibleCount++;
+
+            } else {
+
+                row.style.display = "none";
+
+            }
+
+        });
+
+        noResults.style.display =
+            visibleCount === 0 ? "block" : "none";
+
+    }
+
+
+    function resetEventFilters() {
+
+        searchInput.value = "";
+
+        severityFilter.value = "all";
+
+        filterEvents();
+
+    }
+
+
+    searchInput.addEventListener("input", filterEvents);
+
+    severityFilter.addEventListener("change", filterEvents);
+
+</script>
+</body>
+</html>
+
+</body>
+</html>
